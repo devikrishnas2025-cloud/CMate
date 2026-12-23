@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>CMate</title>
+<meta name="claude:search" content="An online C programming playground for computer science students. Write and run C, watch it line by line with variables shown as memory boxes, type scanf inputs, and solve practice problems with hidden answers. A Remix-style IDE and C visualizer.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{--bg:#eef2f9;--p:#fff;--ink:#17233a;--mut:#5b6882;--line:#d3dbea;--acc:#2457d6;--on:#fff;--hi:#ffe49a;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101a2e;--p:#18253f;--ink:#e6edfb;--mut:#9dabc7;--line:#2c3c5e;--acc:#7ea2ff;--on:#0d1730;--hi:#6b5310;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#101a2e;--p:#18253f;--ink:#e6edfb;--mut:#9dabc7;--line:#2c3c5e;--acc:#7ea2ff;--on:#0d1730;--hi:#6b5310;color-scheme:dark}
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+header{padding:14px 16px}h1{margin:0;font-size:1.6rem}header p{margin:0;color:var(--mut)}
+main{display:grid;grid-template-columns:170px minmax(0,1fr) minmax(0,1fr);gap:12px;padding:0 16px 16px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+section,nav{background:var(--p);border:1px solid var(--line);border-radius:8px;padding:10px;min-width:0}
+button{font:inherit;background:none;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 11px;cursor:pointer}
+button.go,button.on{background:var(--acc);color:var(--on);border-color:var(--acc)}
+nav button{display:block;width:100%;text-align:left;margin-bottom:5px}
+textarea,pre,.mono,input{font:13px/1.55 ui-monospace,Menlo,Consolas,monospace}
+textarea,input{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px}
+textarea{width:100%;height:380px;white-space:pre;tab-size:4}
+pre{background:var(--bg);padding:8px;border-radius:6px;overflow:auto;margin:8px 0;max-height:260px}
+.cur{background:var(--hi);display:block}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+#vars{display:flex;flex-wrap:wrap;gap:8px}
+.box{border:2px solid var(--acc);border-radius:4px;text-align:center;min-width:54px}
+.box b{display:block;background:var(--acc);color:var(--on);padding:0 6px;font-size:12px}.box span{display:block;padding:4px 8px}
+#why{border-left:4px solid var(--acc);padding:6px 10px;min-height:2.6em}
+#ask{border:2px dashed var(--acc);border-radius:6px;padding:8px}
+details{border-top:1px solid var(--line);padding:8px 0}summary{cursor:pointer;font-weight:600}
+[hidden]{display:none!important}
+</style></head><body>
+<header><h1>CMate</h1><p>Write C, run it, and watch each variable change line by line.</p></header>
+<main>
+<nav><strong>Examples</strong><div id="files"></div><strong>My programs</strong><div id="mine"></div></nav>
+<section><div class="row"><label for="fname"><strong>File name:</strong></label><input id="fname" placeholder="Type your own name" size="20" autocomplete="off" onfocus="this.select()"><button id="save">Save</button><button id="newfile">New file</button><span id="saved" role="status"></span></div>
+<textarea id="code" spellcheck="false" aria-label="C code editor"></textarea>
+<label for="stdin">Input values (type them here before running, or leave empty)</label>
+<input id="stdin" placeholder="10 20 30 40 50" autocomplete="off" style="width:100%">
+<div class="row"><button class="go" id="run">Run and trace</button></div>
+<div id="ask" role="status" hidden></div>
+<strong>Output</strong><pre id="out">Press “Run and trace”.</pre></section>
+<section>
+<div class="row" id="tabs"><button class="on" data-t="trace">Live trace</button><button data-t="explain">Explain code</button><button data-t="practice">Practice</button></div>
+<div id="trace">
+<div class="row"><button id="prev">Back</button><button id="next">Next step</button><button id="play">Play</button><span id="count"></span></div>
+<input type="range" id="bar" min="0" value="0" style="width:100%" aria-label="Step">
+<div id="why">Run a program to see what each line does.</div>
+<pre id="view"></pre><strong>Memory</strong><div id="vars"></div></div>
+<div id="explain" hidden></div>
+<div id="practice" hidden></div>
+</section></main>
+<script>
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const H='#include <stdio.h>\n\nint main() {\n',T='\n    return 0;\n}',P=b=>H+b+T;
+const EX={
+'Sum of 5 numbers':P('    int n[5], i, sum = 0;\n    for (i = 0; i < 5; i++) {\n        scanf("%d", &n[i]);\n        sum = sum + n[i];\n    }\n    printf("Sum = %d\\n", sum);'),
+'Add two numbers':P('    int a, b;\n    printf("Enter two numbers\\n");\n    scanf("%d %d", &a, &b);\n    printf("Total = %d\\n", a + b);'),
+'Even or odd':P('    int a;\n    scanf("%d", &a);\n    if (a % 2 == 0)\n        printf("%d is even\\n", a);\n    else\n        printf("%d is odd\\n", a);'),
+'Factorial (recursion)':'#include <stdio.h>\n\nint fact(int n) {\n    if (n <= 1)\n        return 1;\n    return n * fact(n - 1);\n}\n\nint main() {\n    int n;\n    scanf("%d", &n);\n    printf("%d! = %d\\n", n, fact(n));\n    return 0;\n}'};
+const Q=[
+['Largest of three','Read three integers and print the largest.',P('    int a, b, c, max;\n    scanf("%d %d %d", &a, &b, &c);\n    max = a;\n    if (b > max) max = b;\n    if (c > max) max = c;\n    printf("Largest = %d\\n", max);')],
+['Multiplication table','Read n and print its table up to 10.',P('    int n, i;\n    scanf("%d", &n);\n    for (i = 1; i <= 10; i++)\n        printf("%d x %d = %d\\n", n, i, n * i);')],
+['Reverse a number','Read 1234 and print 4321.',P('    int n, r = 0;\n    scanf("%d", &n);\n    while (n > 0) {\n        r = r * 10 + n % 10;\n        n = n / 10;\n    }\n    printf("%d\\n", r);')],
+['Prime check','Say whether a number is prime.',P('    int n, i, prime = 1;\n    scanf("%d", &n);\n    if (n < 2) prime = 0;\n    for (i = 2; i * i <= n; i++)\n        if (n % i == 0) { prime = 0; break; }\n    if (prime) printf("Prime\\n");\n    else printf("Not prime\\n");')],
+['Fibonacci series','Print the first n Fibonacci numbers.',P('    int n, i, a = 0, b = 1, t;\n    scanf("%d", &n);\n    for (i = 0; i < n; i++) {\n        printf("%d ", a);\n        t = a + b;\n        a = b;\n        b = t;\n    }')],
+['Bubble sort','Sort five numbers in ascending order.',P('    int a[5] = {5, 2, 9, 1, 3};\n    int i, j, t;\n    for (i = 0; i < 4; i++)\n        for (j = 0; j < 4 - i; j++)\n            if (a[j] > a[j+1]) {\n                t = a[j];\n                a[j] = a[j+1];\n                a[j+1] = t;\n            }\n    for (i = 0; i < 5; i++) printf("%d ", a[i]);')],
+['Average of marks','Read four marks and print the average with 2 decimals.',P('    int i;\n    float m, total = 0;\n    for (i = 0; i < 4; i++) {\n        scanf("%f", &m);\n        total += m;\n    }\n    printf("Average = %.2f\\n", total / 4);')]];
+
+function lex(s){const re=/(\s+|\/\/.*|\/\*[\s\S]*?\*\/|#.*)|("(?:\\.|[^"\\\n])*")|('(?:\\.|[^'\\])')|(\d+(?:\.\d+)?)|([A-Za-z_]\w*)|(\+\+|--|&&|\|\||[+\-*\/%=!<>]=|[-+*\/%=<>!&(){}\[\];,?:])/y;
+let t=[],l=1,m,p=0;const un=x=>x.slice(1,-1).replace(/\\(.)/g,(a,c)=>({n:'\n',t:'\t',0:'\0'}[c]??c));
+while(p<s.length){re.lastIndex=p;if(!(m=re.exec(s)))throw Error('Line '+l+': unexpected '+s[p]);
+if(m[2])t.push({k:'s',v:un(m[2]),l});else if(m[3])t.push({k:'c',v:un(m[3]).charCodeAt(0),l});else if(m[4])t.push({k:'n',v:m[4],l});else if(m[5]||m[6])t.push({k:'w',v:m[0],l});
+l+=m[0].split('\n').length-1;p=re.lastIndex}return t}
+
+function parse(src){const t=lex(src);let p=0;
+const is=v=>t[p]&&t[p].k=='w'&&t[p].v==v,eat=v=>is(v)&&++p,
+need=v=>{if(!eat(v))throw Error('Line '+(t[p-1]||{l:1}).l+': expected '+v+(t[p]?' before '+t[p].v:''))},
+type=()=>t[p]&&/^(int|float|double|char|void|long)$/.test(t[p].v),
+name=()=>{const x=t[p++];if(!x||!/^[A-Za-z_]/.test(x.v))throw Error('Line '+(x||t[p-2]).l+': name expected (pointers and structs are not supported)');return x.v};
+const list=end=>{let a=[];if(!eat(end)){do a.push(expr());while(eat(','));need(end)}return a};
+function primary(){const x=t[p++];if(!x)throw Error('Code ended too early');
+if(x.k=='n')return{k:'num',v:+x.v,f:x.v.includes('.')};if(x.k=='c')return{k:'num',v:x.v};if(x.k=='s')return{k:'str',v:x.v};
+if(x.v=='('){if(type()){const ty=t[p++].v;need(')');return{k:'cast',ty,e:unary()}}const e=expr();need(')');return e}
+if(!/^[A-Za-z_]/.test(x.v))throw Error('Line '+x.l+': unexpected '+x.v);
+if(eat('('))return{k:'call',n:x.v,a:list(')')};return{k:'var',n:x.v}}
+function unary(){for(const o of['++','--','-','!','&'])if(eat(o))return{k:'un',o,e:unary()};
+let e=primary();for(;;){if(eat('[')){const i=expr();need(']');e={k:'idx',n:e.n,i}}else if(is('++')||is('--'))e={k:'post',o:t[p++].v,e};else return e}}
+const LV=[['||'],['&&'],['==','!='],['<','>','<=','>='],['+','-'],['*','/','%']];
+function bin(n){if(n==6)return unary();let l=bin(n+1);while(t[p]&&t[p].k=='w'&&LV[n].includes(t[p].v)){const o=t[p++].v;l={k:'bin',o,l,r:bin(n+1)}}return l}
+function expr(){let l=bin(0);if(eat('?')){const a=expr();need(':');return{k:'tern',c:l,a,b:expr()}}
+for(const o of['=','+=','-=','*=','/=','%='])if(eat(o))return{k:'as',o,l,r:expr()};return l}
+function decl(ty,line){let d=[];do{const n=name();let v={n};if(eat('[')){v.arr=true;if(!is(']'))v.size=expr();need(']')}
+if(eat('='))v.init=eat('{')?list('}'):expr();d.push(v)}while(eat(','));need(';');return{k:'decl',ty,d,line}}
+const paren=()=>{need('(');const e=expr();need(')');return e};
+function stmt(){const line=(t[p]||{}).l;
+if(eat('{')){let b=[];while(!eat('}')){if(!t[p])throw Error('Missing }');b.push(stmt())}return{k:'block',b,line}}
+if(eat(';'))return{k:'block',b:[],line};
+if(type())return decl(t[p++].v,line);
+if(eat('if')){const c=paren(),a=stmt();return{k:'if',c,a,b:eat('else')?stmt():null,line}}
+if(eat('while'))return{k:'loop',c:paren(),s:stmt(),line};
+if(eat('do')){const s=stmt();need('while');const c=paren();need(';');return{k:'loop',c,s,post:true,line}}
+if(eat('for')){need('(');let init=null,c=null,inc=null;if(type())init=decl(t[p++].v,line);else if(!eat(';')){init={k:'expr',e:expr(),line};need(';')}
+if(!eat(';')){c=expr();need(';')}if(!eat(')')){inc=expr();need(')')}return{k:'loop',init,c,inc,s:stmt(),line}}
+if(eat('return')){const e=is(';')?null:expr();need(';');return{k:'ret',e,line}}
+for(const k of['break','continue'])if(eat(k)){need(';');return{k,line}}
+const e=expr();need(';');return{k:'expr',e,line}}
+let fn={},globals=[];
+while(p<t.length){const line=t[p].l;if(!type())throw Error('Line '+line+': expected a type such as int');const ty=t[p++].v,n=name();
+if(eat('(')){let a=[];if(!eat(')')){do{if(eat('void'))break;p++;const q={n:name()};if(eat('[')){q.arr=true;while(!eat(']'))p++}a.push(q)}while(eat(','));need(')')}fn[n]={ty,a,body:stmt(),line}}
+else{p--;globals.push(decl(ty,line))}}
+return{fn,globals}}
+
+function execute(src,inputs){const{fn,globals}=parse(src);let G={},S=[G],out='',steps=[],qi=0,line=1,depth=0,ticks=0;
+const snap=()=>{let a=[];S.forEach(s=>{for(const n in s){const c=s[n],f=x=>x===null?'?':c.ty=='char'?"'"+esc(String.fromCharCode(x))+"'":+x.toFixed(4);a.push([n,c.arr?c.arr.map(f).join(' | '):f(c.v)])}});return a};
+const log=msg=>{if(steps.length>1500)throw Error('Stopped after 1500 steps. Is there an endless loop?');steps.push({line,msg,vars:snap(),out})};
+const find=n=>{for(let i=S.length-1;i>=0;i--)if(n in S[i])return S[i][n];if(n in G)return G[n];throw Error('Line '+line+': '+n+' is not declared')};
+const fit=(ty,v)=>ty=='float'||ty=='double'?v:ty=='char'?v<<24>>24:ty=='long'?Math.trunc(v):v|0;
+const R=(v,f)=>({v,f:!!f});
+function ref(e){const c=find(e.n),f=c.ty=='float'||c.ty=='double';
+if(e.k=='var')return{f,name:e.n,get:()=>c.v??0,set:v=>c.v=fit(c.ty,v)};
+const i=ev(e.i).v;if(!c.arr||i<0||i>=c.arr.length)throw Error('Line '+line+': index '+i+' is outside array '+e.n);
+return{f,name:e.n+'['+i+']',get:()=>c.arr[i]??0,set:v=>c.arr[i]=fit(c.ty,v)}}
+function show(e){if(!e)return'';if(e.k=='num')return e.v;if(e.k=='var'){const c=find(e.n);return c.arr?e.n:c.v??'?'}
+if(e.k=='idx'&&(e.i.k=='var'||e.i.k=='num'))return ref(e).get();if(e.k=='bin')return show(e.l)+' '+e.o+' '+show(e.r);
+if(e.k=='call')return e.n+'(…)';return text(e)}
+function text(e){return e.k=='num'?e.v:e.k=='var'?e.n:e.k=='idx'?e.n+'['+text(e.i)+']':e.k=='bin'?text(e.l)+' '+e.o+' '+text(e.r):e.k=='post'?text(e.e)+e.o:e.k=='un'?e.o+text(e.e):e.k=='call'?e.n+'(…)':'…'}
+function op(o,a,b){const f=a.f||b.f,x=a.v,y=b.v;if((o=='/'||o=='%')&&y==0)throw Error('Line '+line+': division by zero');
+switch(o){case'+':return R(x+y,f);case'-':return R(x-y,f);case'*':return R(x*y,f);case'/':return R(f?x/y:Math.trunc(x/y),f);case'%':return R(x%y);
+case'<':return R(+(x<y));case'>':return R(+(x>y));case'<=':return R(+(x<=y));case'>=':return R(+(x>=y));case'==':return R(+(x==y));default:return R(+(x!=y))}}
+const str=e=>e.k=='str'?e.v:String.fromCharCode(...find(e.n).arr.slice(0,find(e.n).arr.indexOf(0)));
+function ev(e){if(++ticks>2e5)throw Error('Program ran too long');switch(e.k){
+case'num':return R(e.v,e.f);
+case'var':case'idx':{const r=ref(e);return R(r.get(),r.f)}
+case'cast':{const a=ev(e.e),f=e.ty=='float'||e.ty=='double';return R(fit(e.ty,a.v),f)}
+case'un':{if(e.o=='-'){const a=ev(e.e);return R(-a.v,a.f)}if(e.o=='!')return R(+!ev(e.e).v);const r=ref(e.e);r.set(r.get()+(e.o=='++'?1:-1));return R(r.get(),r.f)}
+case'post':{const r=ref(e.e),old=r.get();r.set(old+(e.o=='++'?1:-1));return R(old,r.f)}
+case'bin':if(e.o=='&&')return R(+!!(ev(e.l).v&&ev(e.r).v));if(e.o=='||')return R(+!!(ev(e.l).v||ev(e.r).v));return op(e.o,ev(e.l),ev(e.r));
+case'tern':return ev(ev(e.c).v?e.a:e.b);
+case'as':{const r=ref(e.l);let v=ev(e.r);if(e.o!='=')v=op(e.o[0],R(r.get(),r.f),v);r.set(v.v);return R(r.get(),r.f)}
+case'call':return call(e)}throw Error('Line '+line+': unsupported expression')}
+function call(e){
+if(e.n=='printf'){let i=1;const s=e.a[0].v.replace(/%%|%([-0]*)(\d*)(?:\.(\d+))?l{0,2}([dicfs])/g,(m,fl,w,pr,c)=>{if(m=='%%')return'%';const a=e.a[i++];if(!a)throw Error('Line '+line+': printf is missing a value');let v=c=='s'?str(a):ev(a).v;if(c=='f')v=v.toFixed(pr===undefined?6:+pr);if(c=='c')v=String.fromCharCode(v);v=String(v);return fl.includes('-')?v.padEnd(+w):v.padStart(+w,fl.includes('0')?'0':' ')});out+=s;if(out.length>20000)throw Error('Too much output');log('printf shows “'+s.trim()+'” on the screen.');return R(s.length)}
+if(e.n=='scanf'){const fm=e.a[0].v.match(/%l?[dicfs]/g)||[];e.a.slice(1).forEach((a,i)=>{const c=a.k=='un'?null:find(a.n),r=c?{name:a.n}:ref(a.e);
+if(qi<inputs.length&&!/[cs]$/.test(fm[i])&&Number.isNaN(Number(inputs[qi])))inputs.length=qi;
+if(qi>=inputs.length){log('scanf is waiting for you to type '+r.name+'.');throw{need:r.name,steps,out}}
+const w=inputs[qi++];if(c){c.arr.fill(0);[...w.slice(0,c.arr.length-1)].forEach((h,j)=>c.arr[j]=h.charCodeAt(0))}else{const v=fm[i]=='%c'?w.charCodeAt(0):Number(w);if(Number.isNaN(v))throw Error(w+' is not a number');r.set(v)}
+log('scanf reads '+w+' from you and stores it in '+r.name+'.')});return R(1)}
+const f=fn[e.n];if(!f)throw Error('Line '+line+': function '+e.n+' is not available');
+const scope={};f.a.forEach((q,i)=>scope[q.n]=q.arr?find(e.a[i].n):{ty:'double',v:null});
+f.a.forEach((q,i)=>{if(!q.arr){const a=ev(e.a[i]);scope[q.n]={ty:a.f?'double':'int',v:a.v}}});
+if(++depth>100)throw Error('Recursion is too deep');const old=S,from=line;S=[G,scope];line=f.line;if(e.n!='main')log('Enter function '+e.n+'.');
+const x=run(f.body);S=old;depth--;line=from;return x&&x.r||R(0)}
+function declare(s){for(const d of s.d){const sc=S[S.length-1];if(d.arr){let init=d.init;if(init&&init.k=='str')init=[...init.v+'\0'].map(h=>({k:'num',v:h.charCodeAt(0)}));const n=d.size?ev(d.size).v:init.length;if(n>500)throw Error('Array is too large for this lab');sc[d.n]={ty:s.ty,arr:Array.from({length:n},(_,i)=>init?fit(s.ty,init[i]?ev(init[i]).v:0):null)}}
+else{const v=d.init?fit(s.ty,ev(d.init).v):null;sc[d.n]={ty:s.ty,v}}}
+log('Create memory for '+s.d.map(d=>d.n).join(', ')+' ('+s.ty+').')}
+function exprStep(e){if(e.k=='as'){const rhs=show(e.r),v=ev(e).v;log(text(e.l)+' '+e.o+' '+text(e.r)+'  →  right side is '+rhs+', so '+text(e.l)+' is now '+v+'.')}
+else{ev(e);if(e.k!='call')log(text(e)+' updates the value.')}}
+function cond(c){const s=show(c),v=ev(c).v;log('Check '+text(c)+'  →  '+s+' is '+(v?'true':'false')+'.');return v}
+function run(s){line=s.line||line;switch(s.k){
+case'block':{S.push({});let x;for(const c of s.b)if(x=run(c))break;S.pop();return x}
+case'decl':return declare(s);
+case'expr':return exprStep(s.e);
+case'if':return cond(s.c)?run(s.a):s.b?run(s.b):undefined;
+case'loop':{S.push({});let x,first=true;if(s.init)run(s.init);for(;;){if(++ticks>2e5)throw Error('Program ran too long');line=s.line;if(!(s.post&&first)&&s.c&&!cond(s.c))break;first=false;x=run(s.s);if(x=='b'){x=undefined;break}if(x&&x!='c')break;x=undefined;if(s.inc){line=s.line;exprStep(s.inc)}}S.pop();return x}
+case'ret':{const r=s.e?ev(s.e):R(0);log('Return '+r.v+'.');return{r}}
+case'break':log('break leaves the loop.');return'b';
+case'continue':log('continue jumps to the next round.');return'c'}}
+globals.forEach(declare);if(!fn.main)throw Error('Add an int main() function');call({n:'main',a:[]});return{steps,out}}
+
+let inputs=[],steps=[],at=0,timer,ran='';
+function draw(){const s=steps[at];$('bar').max=Math.max(steps.length-1,0);$('bar').value=at;if(!s)return;
+$('count').textContent='Step '+(at+1)+' of '+steps.length;$('why').textContent='Line '+s.line+': '+s.msg;
+$('view').innerHTML=ran.split('\n').map((l,i)=>i+1==s.line?'<span class="cur">'+esc(l||' ')+'</span>':esc(l)+'\n').join('');
+const c=$('view').querySelector('.cur');if(c)$('view').scrollTop=c.offsetTop-$('view').offsetTop-80;
+$('vars').innerHTML=s.vars.map(v=>'<div class="box mono"><b>'+v[0]+'</b><span>'+v[1]+'</span></div>').join('');$('out').textContent=s.out}
+const stop=()=>{clearInterval(timer);timer=0;$('play').textContent='Play'};
+function go(){stop();$('ask').hidden=true;ran=$('code').value;steps=[];
+try{const r=execute(ran,inputs);steps=r.steps;at=inputs.length?steps.length-1:0;draw();$('out').textContent=r.out||'(no output)'}
+catch(e){if(e.need){steps=e.steps;at=steps.length-1;draw();$('ask').hidden=false;
+const got=steps.filter(s=>s.msg.startsWith('scanf reads')).map(s=>'<div>✓ '+esc(s.msg)+'</div>').join('');
+$('ask').innerHTML=got+'<p><strong>Your program is waiting. Type a number (for %d or %f) or text, then press OK.</strong></p><label class="mono" for="in">'+e.need+' = </label><input id="in" size="10" autocomplete="off"> <button class="go" id="ok">OK</button>';
+const send=()=>{const w=split($('in').value);if(w.length){inputs.push(...w);go()}};$('ok').onclick=send;$('in').onkeydown=k=>k.key=='Enter'&&send();$('in').focus();$('ask').scrollIntoView&&$('ask').scrollIntoView({block:'nearest'})}
+else{$('out').textContent='Error: '+e.message;$('why').textContent='Fix the error shown in Output, then run again.';$('view').textContent=$('vars').innerHTML=$('count').textContent=''}}}
+const move=n=>{at=Math.max(0,Math.min(steps.length-1,n));draw()};
+$('prev').onclick=()=>{stop();move(at-1)};$('next').onclick=()=>{stop();move(at+1)};$('bar').oninput=e=>{stop();move(+e.target.value)};
+$('play').onclick=()=>{if(timer)return stop();if(at>=steps.length-1)at=0;$('play').textContent='Pause';draw();timer=setInterval(()=>{if(at>=steps.length-1)stop();else move(at+1)},900)};
+const split=t=>t.split(/[\s,;]+/).filter(Boolean);
+$('run').onclick=()=>{inputs=split($('stdin').value);tab('trace');go()};
+
+const RULES=[[/^#include/,'Brings in a library. stdio.h gives printf and scanf.'],[/main\s*\(/,'The program starts running here.'],[/scanf/,'Reads what the user types and stores it at the variable’s address (&).'],[/^for\b/,'A loop with three parts: start; keep going while true; change after each round.'],[/^while\b/,'Repeats while the condition is true.'],[/^do\b/,'Runs the body once before checking the condition.'],[/^else\b/,'Runs when the if condition was false.'],[/^if\b/,'Runs the next part only if the condition is true.'],[/printf/,'Prints text. %d, %f and %c are replaced by values.'],[/^return/,'Ends the function and sends a value back.'],[/^(int|float|double|char|long|void)\b.*\(/,'Defines a function.'],[/^(int|float|double|char|long)\b/,'Declares variables, which reserves memory for them.'],[/(\+\+|--)/,'Increases or decreases a variable by 1.'],[/=/,'Works out the right side and stores it in the left side.'],[/^break/,'Leaves the loop.'],[/^[{}]+$/,'Marks the start or end of a block.']];
+function explain(){const reads=[...$('code').value.matchAll(/scanf\s*\(\s*"[^"]*"\s*,([^;]*)\)/g)].map(m=>m[1].replace(/&/g,'').trim());
+$('explain').innerHTML='<p><strong>Read from the user:</strong> '+esc(reads.join(', ')||'nothing')+'</p>'+$('code').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>'<p><code>'+esc(l)+'</code><br>'+((RULES.find(r=>r[0].test(l))||[0,'Runs this statement.'])[1])+'</p>').join('')}
+function tab(n){['trace','explain','practice'].forEach(i=>$(i).hidden=i!=n);[...$('tabs').children].forEach(b=>b.classList.toggle('on',b.dataset.t==n));if(n=='explain')explain()}
+$('tabs').onclick=e=>e.target.dataset.t&&tab(e.target.dataset.t);
+function load(c){clean=c;cur='';stop();$('stdin').value='';$('code').value=c;inputs=[];steps=[];at=0;$('ask').hidden=true;$('out').textContent='Press “Run and trace”.';$('view').textContent=$('vars').innerHTML=$('count').textContent='';$('why').textContent='Run this program to see what each line does.';tab('trace');listMine()}
+for(const n in EX){const b=document.createElement('button');b.textContent=n;b.onclick=()=>load(EX[n]);$('files').append(b)}
+Q.forEach(([n,q,s])=>{const d=document.createElement('details');d.innerHTML='<summary>'+n+'</summary><p>'+q+'</p><div class="row"><button>Try it</button><button>Show answer</button></div><pre hidden>'+esc(s)+'</pre>';
+const[a,b]=d.querySelectorAll('button'),pre=d.querySelector('pre');a.onclick=()=>{load(P('    // Write your solution here\n'));tab('practice')};
+b.onclick=()=>{pre.hidden=!pre.hidden;b.textContent=pre.hidden?'Show answer':'Hide answer'};
+const r=document.createElement('button');r.textContent='Run this answer';r.onclick=()=>load(s);pre.after(r);r.hidden=true;b.addEventListener('click',()=>r.hidden=pre.hidden);$('practice').append(d)});
+$('code').onkeydown=e=>{if(e.key=='Tab'&&!e.shiftKey){e.preventDefault();e.target.setRangeText('    ',e.target.selectionStart,e.target.selectionEnd,'end')}};
+let mine={},kept=true;try{mine=JSON.parse(localStorage.getItem('cfiles'))||{}}catch(e){}
+const free=()=>{let i=1;while(mine['program'+i+'.c']!==undefined)i++;return'program'+i+'.c'};
+let cur='';
+function listMine(){$('mine').innerHTML='';
+for(const n in mine){const o=document.createElement('button');o.textContent=n;o.style.overflowWrap='anywhere';if(n==cur)o.className='on';o.onclick=()=>{load(mine[n]);$('fname').value=cur=n;listMine()};$('mine').append(o)}
+if(!(cur in mine))return;const del=document.createElement('button');del.textContent='🗑 Delete open file';del.onclick=()=>{if(!del.dataset.sure){del.dataset.sure=1;del.textContent='Tap again to delete '+cur;return}const n=cur;delete mine[n];cur='';let ok=true;try{localStorage.setItem('cfiles',JSON.stringify(mine))}catch(e){ok=false}listMine();$('saved').textContent=ok?'Deleted '+n:'Deleted until you reload this page'};$('mine').append(del)}
+function save(){let n=$('fname').value.trim()||free();if(!/\.c$/i.test(n))n+='.c';$('fname').value=n;mine[n]=$('code').value;cur=n;kept=true;try{localStorage.setItem('cfiles',JSON.stringify(mine))}catch(e){kept=false}listMine();$('saved').textContent=kept?'Saved '+n:'Kept only until you close this page'}
+$('save').onclick=save;
+let clean='';
+$('newfile').onclick=()=>{const b=$('newfile'),c=$('code').value;if(c!==clean&&c!==mine[cur]&&!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to discard changes';return}delete b.dataset.sure;b.textContent='New file';load(P('    // Write your code here\n'));clean=$('code').value;$('fname').value=free();$('fname').focus()};
+$('newfile').onblur=()=>{delete $('newfile').dataset.sure;$('newfile').textContent='New file'};
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=='s'){e.preventDefault();save()}});
+$('files').addEventListener('click',()=>$('fname').value=free());
+$('code').addEventListener('input',()=>$('saved').textContent='');
+listMine();load(EX['Sum of 5 numbers']);$('fname').value=free();
+</script></body></html>
